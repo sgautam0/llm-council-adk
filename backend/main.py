@@ -8,20 +8,31 @@ from typing import List, Dict, Any
 import uuid
 import json
 import asyncio
-
 from . import storage
-from .council import run_full_council, generate_conversation_title, stage1_collect_responses, stage2_collect_rankings, stage3_synthesize_final, calculate_aggregate_rankings
+from .config import CORS_ORIGINS
+from .adk.council_service import (
+    generate_conversation_title,
+    run_full_council_streaming,
+)
+from .settings_routes import router as settings_router
 
-app = FastAPI(title="LLM Council API")
+app = FastAPI(title="LLM Council ADK API")
 
-# Enable CORS for local development
+_cors = (
+    [o.strip() for o in CORS_ORIGINS.split(",") if o.strip()]
+    if CORS_ORIGINS
+    else ["http://localhost:5173", "http://localhost:3000", "http://localhost:8080"]
+)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=_cors,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(settings_router)
 
 
 class CreateConversationRequest(BaseModel):
@@ -53,7 +64,37 @@ class Conversation(BaseModel):
 @app.get("/")
 async def root():
     """Health check endpoint."""
-    return {"status": "ok", "service": "LLM Council API"}
+    return {"status": "ok", "service": "LLM Council ADK API", "engine": "google-adk"}
+
+
+@app.get("/api/diagnostics")
+async def diagnostics():
+    """Quick check: settings, keys, and a single Gemini test call."""
+    from . import settings_store
+    from .adk.llm_invoke import invoke_llm
+    from .adk.models import resolve_adk_model
+    from .config import GEMINI_API_KEY, OPENROUTER_API_KEY
+
+    settings = settings_store.settings_for_api()
+    test_model = settings["council_models"][0] if settings["council_models"] else "gemini-2.5-flash"
+
+    result = await invoke_llm(
+        name="diagnostics",
+        model=resolve_adk_model(test_model),
+        instruction="Reply with exactly: OK",
+        user_message="ping",
+    )
+
+    return {
+        "gemini_key_set": bool(GEMINI_API_KEY),
+        "openrouter_key_set": bool(OPENROUTER_API_KEY),
+        "council_models": settings["council_models"],
+        "chairman_model": settings["chairman_model"],
+        "test_model": test_model,
+        "test_ok": result.text is not None,
+        "test_response": result.text,
+        "test_error": result.error,
+    }
 
 
 @app.get("/api/conversations", response_model=List[ConversationMetadata])
@@ -79,109 +120,63 @@ async def get_conversation(conversation_id: str):
     return conversation
 
 
-@app.post("/api/conversations/{conversation_id}/message")
-async def send_message(conversation_id: str, request: SendMessageRequest):
-    """
-    Send a message and run the 3-stage council process.
-    Returns the complete response with all stages.
-    """
-    # Check if conversation exists
-    conversation = storage.get_conversation(conversation_id)
-    if conversation is None:
-        raise HTTPException(status_code=404, detail="Conversation not found")
-
-    # Check if this is the first message
-    is_first_message = len(conversation["messages"]) == 0
-
-    # Add user message
-    storage.add_user_message(conversation_id, request.content)
-
-    # If this is the first message, generate a title
-    if is_first_message:
-        title = await generate_conversation_title(request.content)
-        storage.update_conversation_title(conversation_id, title)
-
-    # Run the 3-stage council process
-    stage1_results, stage2_results, stage3_result, metadata = await run_full_council(
-        request.content
-    )
-
-    # Add assistant message with all stages
-    storage.add_assistant_message(
-        conversation_id,
-        stage1_results,
-        stage2_results,
-        stage3_result
-    )
-
-    # Return the complete response with metadata
-    return {
-        "stage1": stage1_results,
-        "stage2": stage2_results,
-        "stage3": stage3_result,
-        "metadata": metadata
-    }
-
-
 @app.post("/api/conversations/{conversation_id}/message/stream")
 async def send_message_stream(conversation_id: str, request: SendMessageRequest):
-    """
-    Send a message and stream the 3-stage council process.
-    Returns Server-Sent Events as each stage completes.
-    """
-    # Check if conversation exists
+    """Stream council stages as Server-Sent Events."""
     conversation = storage.get_conversation(conversation_id)
     if conversation is None:
         raise HTTPException(status_code=404, detail="Conversation not found")
 
-    # Check if this is the first message
     is_first_message = len(conversation["messages"]) == 0
 
     async def event_generator():
         try:
-            # Add user message
             storage.add_user_message(conversation_id, request.content)
 
-            # Start title generation in parallel (don't await yet)
             title_task = None
             if is_first_message:
-                title_task = asyncio.create_task(generate_conversation_title(request.content))
+                title_task = asyncio.create_task(
+                    generate_conversation_title(request.content)
+                )
 
-            # Stage 1: Collect responses
-            yield f"data: {json.dumps({'type': 'stage1_start'})}\n\n"
-            stage1_results = await stage1_collect_responses(request.content)
-            yield f"data: {json.dumps({'type': 'stage1_complete', 'data': stage1_results})}\n\n"
+            stage1_results: list = []
+            stage2_results: list = []
+            stage3_result: dict = {}
+            metadata: dict = {}
+            sse_lines: list[str] = []
 
-            # Stage 2: Collect rankings
-            yield f"data: {json.dumps({'type': 'stage2_start'})}\n\n"
-            stage2_results, label_to_model = await stage2_collect_rankings(request.content, stage1_results)
-            aggregate_rankings = calculate_aggregate_rankings(stage2_results, label_to_model)
-            yield f"data: {json.dumps({'type': 'stage2_complete', 'data': stage2_results, 'metadata': {'label_to_model': label_to_model, 'aggregate_rankings': aggregate_rankings}})}\n\n"
+            async def on_event(event_type: str, event: dict) -> None:
+                nonlocal stage1_results, stage2_results, stage3_result, metadata
+                if event_type == "stage1_complete":
+                    stage1_results = event.get("data", [])
+                elif event_type == "stage2_complete":
+                    stage2_results = event.get("data", [])
+                    metadata = event.get("metadata", {})
+                elif event_type == "stage3_complete":
+                    stage3_result = event.get("data", {})
+                sse_lines.append(f"data: {json.dumps(event)}\n\n")
 
-            # Stage 3: Synthesize final answer
-            yield f"data: {json.dumps({'type': 'stage3_start'})}\n\n"
-            stage3_result = await stage3_synthesize_final(request.content, stage1_results, stage2_results)
-            yield f"data: {json.dumps({'type': 'stage3_complete', 'data': stage3_result})}\n\n"
+            await run_full_council_streaming(request.content, on_event=on_event)
 
-            # Wait for title generation if it was started
+            for line in sse_lines:
+                yield line
+
             if title_task:
                 title = await title_task
                 storage.update_conversation_title(conversation_id, title)
                 yield f"data: {json.dumps({'type': 'title_complete', 'data': {'title': title}})}\n\n"
 
-            # Save complete assistant message
             storage.add_assistant_message(
                 conversation_id,
                 stage1_results,
                 stage2_results,
-                stage3_result
+                stage3_result,
+                metadata=metadata,
             )
 
-            # Send completion event
             yield f"data: {json.dumps({'type': 'complete'})}\n\n"
 
         except Exception as e:
-            # Send error event
             yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
 
     return StreamingResponse(
@@ -190,10 +185,11 @@ async def send_message_stream(conversation_id: str, request: SendMessageRequest)
         headers={
             "Cache-Control": "no-cache",
             "Connection": "keep-alive",
-        }
+        },
     )
 
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(app, host="0.0.0.0", port=8001)

@@ -1,0 +1,313 @@
+.settings-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 24px;
+}
+
+.settings-panel {
+  background: #fff;
+  border-radius: 12px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid #e8e8e8;
+}
+
+.settings-header h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #333;
+}
+
+.settings-close {
+  background: none;
+  border: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  color: #666;
+  padding: 4px 8px;
+}
+
+.settings-body {
+  overflow-y: auto;
+  padding: 16px 20px;
+  flex: 1;
+}
+
+.settings-section {
+  margin-bottom: 24px;
+}
+
+.settings-section h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
+  color: #444;
+}
+
+.settings-hint {
+  margin: 0 0 12px;
+  font-size: 0.8rem;
+  color: #777;
+  line-height: 1.4;
+}
+
+.settings-loading {
+  padding: 24px;
+  text-align: center;
+  color: #666;
+}
+
+.key-status {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.key-status li {
+  padding: 6px 10px;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+
+.key-status li.ok {
+  background: #f0fff0;
+  color: #2d6a2d;
+}
+
+.key-status li.missing {
+  background: #fff5f5;
+  color: #a33;
+}
+
+.model-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+
+.model-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  background: #f7f9fc;
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
+.model-list code {
+  font-size: 0.8rem;
+  word-break: break-all;
+}
+
+.add-model-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.add-model-row input {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.presets-label {
+  font-size: 0.75rem;
+  color: #888;
+  margin-right: 4px;
+}
+
+.preset-chip {
+  font-size: 0.75rem;
+  padding: 4px 10px;
+  border: 1px solid #d0d8e8;
+  border-radius: 16px;
+  background: #fff;
+  cursor: pointer;
+  color: #4a90e2;
+}
+
+.preset-chip:hover:not(:disabled) {
+  background: #eef4fc;
+}
+
+.preset-chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.settings-section label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 0.8rem;
+  color: #555;
+}
+
+.settings-section label input[type='text'],
+.settings-section label input[type='url'],
+.settings-section label select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.checkbox-label {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checkbox-label input[type='checkbox'] {
+  width: auto;
+  margin: 0;
+}
+
+.mcp-presets {
+  margin-bottom: 12px;
+}
+
+.mcp-card {
+  border: 1px solid #e8e8e8;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  background: #fafbfc;
+}
+
+.mcp-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.mcp-name {
+  flex: 1;
+  margin-left: 8px !important;
+  margin-top: 0 !important;
+}
+
+.btn-icon {
+  background: none;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.btn-secondary {
+  width: 100%;
+  padding: 8px;
+  border: 1px dashed #ccc;
+  background: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #555;
+  font-size: 0.85rem;
+}
+
+.btn-secondary:hover {
+  border-color: #4a90e2;
+  color: #4a90e2;
+}
+
+.settings-error {
+  color: #c33;
+  font-size: 0.85rem;
+  margin: 0;
+}
+
+.settings-status-banner {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  background: #f5f9ff;
+  border: 1px solid #d6e8ff;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: #456;
+}
+
+.profile-presets {
+  margin-bottom: 0;
+}
+
+.profile-chip {
+  font-weight: 500;
+}
+
+.settings-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid #e8e8e8;
+}
+
+.settings-footer-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.settings-footer .btn-danger {
+  background: #fff;
+  border-color: #e0a0a0;
+  color: #a33;
+}
+
+.settings-footer .btn-danger:hover:not(:disabled) {
+  background: #fff5f5;
+}
+
+.settings-footer button {
+  padding: 8px 16px;
+  border-radius: 6px;
+  border: 1px solid #ddd;
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.settings-footer .btn-primary {
+  background: #4a90e2;
+  border-color: #4a90e2;
+  color: #fff;
+}
+
+.settings-footer .btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

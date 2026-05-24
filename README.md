@@ -1,87 +1,176 @@
-# LLM Council
+# LLM Council ADK
 
 ![llmcouncil](header.jpg)
 
-The idea of this repo is that instead of asking a question to your favorite LLM provider (e.g. OpenAI GPT 5.1, Google Gemini 3.0 Pro, Anthropic Claude Sonnet 4.5, xAI Grok 4, eg.c), you can group them into your "LLM Council". This repo is a simple, local web app that essentially looks like ChatGPT except it uses OpenRouter to send your query to multiple LLMs, it then asks them to review and rank each other's work, and finally a Chairman LLM produces the final response.
+**Multi-LLM deliberation with anonymous peer review** — rebuilt on [Google ADK](https://google.github.io/adk-docs/) (Agent Development Kit).
 
-In a bit more detail, here is what happens when you submit a query:
+Instead of asking one LLM, you assemble a **council**: multiple models answer independently, anonymously rank each other's work, and a **chairman** synthesizes a final answer. This repo is an actively maintained fork inspired by [Andrej Karpathy's LLM Council](https://github.com/karpathy/llm-council) (no longer maintained upstream).
 
-1. **Stage 1: First opinions**. The user query is given to all LLMs individually, and the responses are collected. The individual responses are shown in a "tab view", so that the user can inspect them all one by one.
-2. **Stage 2: Review**. Each individual LLM is given the responses of the other LLMs. Under the hood, the LLM identities are anonymized so that the LLM can't play favorites when judging their outputs. The LLM is asked to rank them in accuracy and insight.
-3. **Stage 3: Final response**. The designated Chairman of the LLM Council takes all of the model's responses and compiles them into a single final answer that is presented to the user.
+## What's new in this fork
 
-## Vibe Code Alert
+| Feature | Description |
+|---------|-------------|
+| **Google ADK** | All LLM calls via ADK `LlmAgent` + `InMemoryRunner` |
+| **Gemini-native** | Run with only `GEMINI_API_KEY` — no OpenRouter required |
+| **OpenRouter** | Optional multi-provider council via LiteLLM |
+| **Docker** | One-command deploy: UI + API + persistent settings |
+| **Settings UI** | Models, chairman, Google Search, MCP — no code edits |
+| **Chairman tools** | Google Search + MCP servers on Stage 3 |
 
-This project was 99% vibe coded as a fun Saturday hack because I wanted to explore and evaluate a number of LLMs side by side in the process of [reading books together with LLMs](https://x.com/karpathy/status/1990577951671509438). It's nice and useful to see multiple responses side by side, and also the cross-opinions of all LLMs on each other's outputs. I'm not going to support it in any way, it's provided here as is for other people's inspiration and I don't intend to improve it. Code is ephemeral now and libraries are over, ask your LLM to change it in whatever way you like.
+## How it works
 
-## Setup
+1. **Stage 1 — Opinions:** Each council model answers in parallel.
+2. **Stage 2 — Peer review:** Models rank anonymized responses (Response A, B, C…).
+3. **Stage 3 — Chairman:** One model synthesizes the final answer.
 
-### 1. Install Dependencies
+See [DESIGN.md](DESIGN.md) for architecture details.
 
-The project uses [uv](https://docs.astral.sh/uv/) for project management.
+---
 
-**Backend:**
+## Quick start (Gemini only — recommended)
+
+### 1. Get a Gemini API key
+
+Create a key at [Google AI Studio](https://aistudio.google.com/apikey).
+
+### 2. Configure environment
+
 ```bash
+cp .env.example .env
+# Edit .env — set GEMINI_API_KEY only
+```
+
+### 3. Run with Docker
+
+```bash
+docker compose up --build
+```
+
+Open **http://localhost:8080**
+
+In **Settings** (gear icon), apply **Gemini free tier** profile and **Save**.
+
+> Each user message triggers several LLM calls (Stage 1 + Stage 2 per member + chairman). On Gemini free tier, use **one** council member (`gemini-2.5-flash`).
+
+---
+
+## Local development (without Docker)
+
+**Requirements:** [uv](https://docs.astral.sh/uv/), Node.js 22+
+
+```bash
+# Backend
 uv sync
+uv sync --extra dev   # optional: pytest
+
+# Frontend
+cd frontend && npm install && cd ..
+
+# Configure
+cp .env.example .env
+# Add GEMINI_API_KEY
+
+# Run (two terminals)
+uv run python -m backend.main          # http://localhost:8001
+cd frontend && npm run dev             # http://localhost:5173
 ```
 
-**Frontend:**
+Or use `./start.sh` to run both.
+
+---
+
+## API keys
+
+| Variable | Required when |
+|----------|----------------|
+| `GEMINI_API_KEY` | Council, chairman, or title uses `gemini-*` / `google/*` |
+| `OPENROUTER_API_KEY` | Council uses OpenRouter models (`openai/...`, `anthropic/...`, etc.) |
+
+Copy [.env.example](.env.example) to `.env`. Keys are **never** stored in Settings — only in environment variables.
+
+**Diagnostics:** `GET http://localhost:8001/api/diagnostics` — checks keys and runs a test Gemini call.
+
+---
+
+## Settings UI
+
+Click the **gear icon** in the sidebar:
+
+- **Quick profiles** — Gemini free tier, Gemini + Search, Multi-provider
+- **Council members** — models for Stages 1–2
+- **Chairman & title** — Stage 3 synthesis + conversation titles
+- **Google Search** — chairman tool (Gemini only)
+- **MCP servers** — chairman tools (HTTP/SSE best in Docker)
+- **Reset defaults** — clears bad persisted settings (fixes common Docker volume issues)
+
+---
+
+## Docker reference
+
+| Service | URL |
+|---------|-----|
+| UI (nginx) | http://localhost:8080 |
+| API | http://localhost:8001 |
+
+Data persists in Docker volume `council-data` (`settings.json` + conversations).
+
 ```bash
-cd frontend
-npm install
-cd ..
+# Reset persisted settings (if council models break)
+docker compose down
+docker volume rm llm-council-adk_council-data   # or llm-council_council-data
+docker compose up -d
 ```
 
-### 2. Configure API Key
+See [docs/docker.md](docs/docker.md) for troubleshooting.
 
-Create a `.env` file in the project root:
+---
+
+## ADK dev UI
+
+Inspect the agent tree with Google's ADK web UI:
 
 ```bash
-OPENROUTER_API_KEY=sk-or-v1-...
+uv run adk web llm_council_agent
 ```
 
-Get your API key at [openrouter.ai](https://openrouter.ai/). Make sure to purchase the credits you need, or sign up for automatic top up.
+---
 
-### 3. Configure Models (Optional)
+## Tech stack
 
-Edit `backend/config.py` to customize the council:
+- **Backend:** FastAPI, Google ADK, LiteLLM (OpenRouter), MCP
+- **Frontend:** React + Vite, react-markdown
+- **Storage:** JSON files in `data/`
+- **Package management:** uv (Python), npm (frontend)
 
-```python
-COUNCIL_MODELS = [
-    "openai/gpt-5.1",
-    "google/gemini-3-pro-preview",
-    "anthropic/claude-sonnet-4.5",
-    "x-ai/grok-4",
-]
+---
 
-CHAIRMAN_MODEL = "google/gemini-3-pro-preview"
-```
+## Testing
 
-## Running the Application
-
-**Option 1: Use the start script**
 ```bash
-./start.sh
+uv sync --extra dev
+uv run pytest
 ```
 
-**Option 2: Run manually**
+---
 
-Terminal 1 (Backend):
-```bash
-uv run python -m backend.main
-```
+## Contributing
 
-Terminal 2 (Frontend):
-```bash
-cd frontend
-npm run dev
-```
+See [CONTRIBUTING.md](CONTRIBUTING.md). Bug reports and PRs welcome.
 
-Then open http://localhost:5173 in your browser.
+---
 
-## Tech Stack
+## License
 
-- **Backend:** FastAPI (Python 3.10+), async httpx, OpenRouter API
-- **Frontend:** React + Vite, react-markdown for rendering
-- **Storage:** JSON files in `data/conversations/`
-- **Package Management:** uv for Python, npm for JavaScript
+MIT — see [LICENSE](LICENSE). Inspired by Andrej Karpathy's original LLM Council.
+
+---
+
+## Roadmap
+
+- [ ] Token streaming in Stage 3 UI
+- [ ] Vertex Agent Engine deployment
+- [ ] Conversation export (Markdown)
+- [ ] Chairman tool-use transparency in UI
+- [ ] Direct provider keys (Anthropic, OpenAI, etc.) — future; use OpenRouter for multi-model today
+
+Track progress in [CHANGELOG.md](CHANGELOG.md) and GitHub Issues.

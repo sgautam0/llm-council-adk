@@ -6,11 +6,23 @@ export default function Sidebar({
   currentConversationId,
   onSelectConversation,
   onNewConversation,
+  onOpenSettings,
 }) {
   return (
     <div className="sidebar">
       <div className="sidebar-header">
-        <h1>LLM Council</h1>
+        <div className="sidebar-title-row">
+          <h1>LLM Council ADK</h1>
+          <button
+            type="button"
+            className="settings-btn"
+            onClick={onOpenSettings}
+            title="Council settings"
+            aria-label="Settings"
+          >
+            ⚙
+          </button>
+        </div>
         <button className="new-conversation-btn" onClick={onNewConversation}>
           + New Conversation
         </button>

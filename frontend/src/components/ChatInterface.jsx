@@ -91,8 +91,13 @@ export default function ChatInterface({
                   {msg.stage2 && (
                     <Stage2
                       rankings={msg.stage2}
-                      labelToModel={msg.metadata?.label_to_model}
-                      aggregateRankings={msg.metadata?.aggregate_rankings}
+                      labelToModel={
+                        msg.metadata?.label_to_model ?? msg.label_to_model
+                      }
+                      aggregateRankings={
+                        msg.metadata?.aggregate_rankings ??
+                        msg.aggregate_rankings
+                      }
                     />
                   )}
 
@@ -120,8 +125,7 @@ export default function ChatInterface({
         <div ref={messagesEndRef} />
       </div>
 
-      {conversation.messages.length === 0 && (
-        <form className="input-form" onSubmit={handleSubmit}>
+      <form className="input-form" onSubmit={handleSubmit}>
           <textarea
             className="message-input"
             placeholder="Ask your question... (Shift+Enter for new line, Enter to send)"
@@ -138,8 +142,7 @@ export default function ChatInterface({
           >
             Send
           </button>
-        </form>
-      )}
+      </form>
     </div>
   );
 }

@@ -2,7 +2,7 @@
 
 # LLM Council - Start script
 
-echo "Starting LLM Council..."
+echo "Starting LLM Council ADK..."
 echo ""
 
 # Start backend
@@ -20,7 +20,7 @@ npm run dev &
 FRONTEND_PID=$!
 
 echo ""
-echo "✓ LLM Council is running!"
+echo "✓ LLM Council ADK is running!"
 echo "  Backend:  http://localhost:8001"
 echo "  Frontend: http://localhost:5173"
 echo ""

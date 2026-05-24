@@ -1,13 +1,11 @@
 /**
  * API client for the LLM Council backend.
+ * Uses same-origin /api in production (Docker/nginx) and dev (Vite proxy).
  */
 
-const API_BASE = 'http://localhost:8001';
+const API_BASE = import.meta.env.VITE_API_BASE ?? '';
 
 export const api = {
-  /**
-   * List all conversations.
-   */
   async listConversations() {
     const response = await fetch(`${API_BASE}/api/conversations`);
     if (!response.ok) {
@@ -16,15 +14,10 @@ export const api = {
     return response.json();
   },
 
-  /**
-   * Create a new conversation.
-   */
   async createConversation() {
     const response = await fetch(`${API_BASE}/api/conversations`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     if (!response.ok) {
@@ -33,9 +26,6 @@ export const api = {
     return response.json();
   },
 
-  /**
-   * Get a specific conversation.
-   */
   async getConversation(conversationId) {
     const response = await fetch(
       `${API_BASE}/api/conversations/${conversationId}`
@@ -46,41 +36,52 @@ export const api = {
     return response.json();
   },
 
-  /**
-   * Send a message in a conversation.
-   */
-  async sendMessage(conversationId, content) {
-    const response = await fetch(
-      `${API_BASE}/api/conversations/${conversationId}/message`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ content }),
-      }
-    );
+  async getSettings() {
+    const response = await fetch(`${API_BASE}/api/settings`);
     if (!response.ok) {
-      throw new Error('Failed to send message');
+      throw new Error('Failed to load settings');
+    }
+    return response.json();
+  },
+
+  async updateSettings(settings) {
+    const response = await fetch(`${API_BASE}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(settings),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const detail = err.detail;
+      if (detail?.errors?.length) {
+        throw new Error(detail.errors.join('\n'));
+      }
+      throw new Error(
+        typeof detail === 'string' ? detail : detail?.message || 'Failed to save settings'
+      );
+    }
+    return response.json();
+  },
+
+  async resetSettings() {
+    const response = await fetch(`${API_BASE}/api/settings/reset`, {
+      method: 'POST',
+    });
+    if (!response.ok) {
+      throw new Error('Failed to reset settings');
     }
     return response.json();
   },
 
   /**
-   * Send a message and receive streaming updates.
-   * @param {string} conversationId - The conversation ID
-   * @param {string} content - The message content
-   * @param {function} onEvent - Callback function for each event: (eventType, data) => void
-   * @returns {Promise<void>}
+   * Send a message and stream council stage events (SSE).
    */
   async sendMessageStream(conversationId, content, onEvent) {
     const response = await fetch(
       `${API_BASE}/api/conversations/${conversationId}/message/stream`,
       {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ content }),
       }
     );
